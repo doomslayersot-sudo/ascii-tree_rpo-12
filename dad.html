@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>С Новым Годом! — 3D ASCII Ёлка</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #000000;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 4px;
+    }
+    canvas {
+      width: min(98vw, 80dvh);
+      height: min(98vw, 80dvh);
+      background: #000000;
+      image-rendering: pixelated;
+      border-radius: 6px;
+    }
+    .greeting {
+      margin-top: 10px;
+      text-align: center;
+      font-size: clamp(18px, 5vw, 28px);
+      font-weight: bold;
+      letter-spacing: 3px;
+      color: #ffd700;
+      text-shadow: 0 0 14px rgba(255, 215, 0, 0.7);
+      padding: 0 10px;
+    }
+    .controls {
+      margin-top: 10px;
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      background: rgba(255, 215, 0, 0.12);
+      border: 1px solid rgba(255, 215, 0, 0.4);
+      color: #ffe875;
+      font-family: inherit;
+      font-size: clamp(12px, 3.2vw, 15px);
+      padding: 7px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:active {
+      background: rgba(255, 215, 0, 0.3);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <canvas id="treeCanvas" width="805" height="800"></canvas>
+    <div class="greeting" id="greetingText">С НОВЫМ ГОДОМ!</div>
+    <div class="controls">
+      <button id="btnReplay">↻ Собрать заново</button>
+      <button id="btnPause">⏸ Пауза</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const W = 805, H = 800;
+  const CW = 7, CH = 10;
+  const COLS = Math.floor(W / CW); // 115
+  const ROWS = Math.floor(H / CH); // 80
+  const TOTAL_CELLS = ROWS * COLS;
+
+  const TREE_H = 2.5, TREE_R = 1.18, BASE_Y = -1.2, TIERS = 5;
+  const CAM_DIST = 8.4, FOCAL = 2250.0 * 805 / 900, TILT = 0.22;
+
+  const GOLD = [255, 215, 60];
+  const RED = [255, 45, 65];
+  const CYAN = [0, 245, 255];
+  const BAUBLES = [RED, GOLD, CYAN, [255, 110, 210], [255, 165, 30], [185, 85, 255]];
+
+  const GIFTS = [
+    [200, 1.20, [0.55, 0.42, 0.50], 25, [160, 90, 240], GOLD, 0.00],
+    [250, 1.05, [0.42, 0.55, 0.42], -15, [40, 200, 110], RED, 0.25],
+    [320, 1.30, [0.60, 0.40, 0.50], 40, RED, GOLD, 0.50],
+    [10, 1.20, [0.45, 0.35, 0.45], 10, [50, 130, 255], CYAN, 0.75],
+    [80, 1.25, [0.50, 0.45, 0.50], -30, [255, 130, 35], GOLD, 1.00],
+    [140, 1.10, [0.38, 0.30, 0.38], 20, RED, GOLD, 1.25],
+  ];
+
+  let seed = 7;
+  function rand() {
+    seed |= 0;
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  function randNormal() {
+    let u = 0, v = 0;
+    while (u === 0) u = rand();
+    while (v === 0) v = rand();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  function treeRadius(h) {
+    const frac = (h * TIERS) % 1.0;
+    return TREE_R * (1 - h) * (0.62 + 0.38 * (1 - frac));
+  }
+
+  function rotYPoint(x, y, z, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [x * c + z * s, y, -x * s + z * c];
+  }
+
+  const posX = [], posY = [], posZ = [];
+  const colR = [], colG = [], colB = [];
+  const t0Arr = [];
+
+  function addPoint(x, y, z, r, g, b, t0) {
+    posX.push(x); posY.push(y); posZ.push(z);
+    colR.push(Math.min(255, Math.max(0, r)));
+    colG.push(Math.min(255, Math.max(0, g)));
+    colB.push(Math.min(255, Math.max(0, b)));
+    t0Arr.push(t0);
+  }
+
+  function addSphere(cx, cy, cz, radius, n, color, t0) {
+    for (let i = 0; i < n; i++) {
+      let vx = randNormal(), vy = randNormal(), vz = randNormal();
+      const len = Math.hypot(vx, vy, vz) || 1;
+      vx = (vx / len) * radius;
+      vy = (vy / len) * radius;
+      vz = (vz / len) * radius;
+      addPoint(cx + vx, cy + vy, cz + vz, color[0], color[1], color[2], t0);
+    }
+  }
+
+  function buildScene() {
+    const nGround = 22000;
+    for (let i = 0; i < nGround; i++) {
+      const r = 1.8 * Math.sqrt(rand());
+      const a = rand() * 2 * Math.PI;
+      const shade = 200 + rand() * 55;
+      addPoint(r * Math.cos(a), BASE_Y - 0.02, r * Math.sin(a), shade * 0.85, shade * 0.95, shade, r * 0.35);
+    }
+
+    for (let i = 0; i < 120; i++) {
+      const a = rand() * 2 * Math.PI;
+      addPoint(0.13 * Math.cos(a), BASE_Y + rand() * 0.3, 0.13 * Math.sin(a), 130, 80, 45, 0.2);
+    }
+
+    const nTree = 30000;
+    for (let i = 0; i < nTree; i++) {
+      const h = Math.pow(rand(), 0.85);
+      const a = rand() * 2 * Math.PI;
+      const r = treeRadius(h) * (1 - Math.pow(rand(), 3) * 0.85);
+      const k = rand();
+      addPoint(
+        r * Math.cos(a),
+        BASE_Y + h * TREE_H,
+        r * Math.sin(a),
+        10 + 35 * k,
+        135 + 120 * k,
+        35 + 55 * k,
+        0.4 + h * 2.8 + rand() * 0.25
+      );
+    }
+
+    const nGarland = 3400;
+    const hGarland = new Float32Array(nGarland);
+    for (let i = 0; i < nGarland; i++) hGarland[i] = 0.07 + rand() * 0.83;
+    hGarland.sort();
+    for (let i = 0; i < nGarland; i++) {
+      const h = hGarland[i];
+      const ang = h * 5.5 * 2 * Math.PI;
+      const r = treeRadius(h) * 1.04;
+      const isGold = (i % 2 === 0);
+      const baseC = isGold ? GOLD : RED;
+      addPoint(
+        r * Math.cos(ang),
+        BASE_Y + h * TREE_H + (rand() * 0.04 - 0.02),
+        r * Math.sin(ang),
+        baseC[0], baseC[1], baseC[2],
+        3.4 + (h - 0.07) * 2.2
+      );
+    }
+
+    for (let i = 0; i < 22; i++) {
+      const h = 0.08 + rand() * 0.77;
+      const a = rand() * 2 * Math.PI;
+      const r = treeRadius(h) * 0.97;
+      addSphere(r * Math.cos(a), BASE_Y + h * TREE_H - 0.03, r * Math.sin(a), 0.105, 220, BAUBLES[i % BAUBLES.length], 4.6 + i * 0.11);
+    }
+
+    const cyStar = BASE_Y + TREE_H + 0.14;
+    let starCount = 0;
+    while (starCount < 800) {
+      const x = rand() * 2 - 1, y = rand() * 2 - 1;
+      const ang = Math.atan2(y, x), rad = Math.hypot(x, y);
+      let mod = (ang - Math.PI / 2 + Math.PI / 5) % (2 * Math.PI / 5);
+      if (mod < 0) mod += 2 * Math.PI / 5;
+      const d = Math.abs(mod - Math.PI / 5);
+      if (rad <= 1.0 + (0.42 - 1.0) * d / (Math.PI / 5)) {
+        addPoint(x * 0.21, cyStar + y * 0.21, rand() * 0.08 - 0.04, 255, 230, 80, 4.2);
+        starCount++;
+      }
+    }
+
+    for (const [deg, dist, size, yaw, color, rib, delay] of GIFTS) {
+      const a = deg * Math.PI / 180;
+      const yRad = yaw * Math.PI / 180;
+      const [sx, sy, sz] = size;
+      const bx = dist * Math.cos(a), by = BASE_Y + sy / 2, bz = dist * Math.sin(a);
+      const areas = [sy * sz, sy * sz, sx * sz, sx * sz, sx * sy, sx * sy];
+      const totalArea = areas.reduce((acc, v) => acc + v, 0);
+      const w = 0.06 * (sx + sz) / 1.0;
+
+      for (let i = 0; i < 2400; i++) {
+        let rPick = rand() * totalArea, face = 0;
+        for (let f = 0; f < 6; f++) {
+          if (rPick < areas[f]) { face = f; break; }
+          rPick -= areas[f];
+        }
+        const pt = [(rand() - 0.5) * sx, (rand() - 0.5) * sy, (rand() - 0.5) * sz];
+        const nrm = [0, 0, 0];
+        const axis = Math.floor(face / 2);
+        const sign = (face % 2 === 1) ? 1 : -1;
+        pt[axis] = sign * size[axis] / 2;
+        nrm[axis] = sign;
+
+        const isRib = ((Math.abs(pt[0]) < w) && (nrm[0] === 0)) || ((Math.abs(pt[2]) < w) && (nrm[2] === 0));
+        const baseCol = isRib ? rib : color;
+        const t0 = 5.4 + delay + (pt[1] / sy + 0.5) * 0.4 + (isRib ? 0.35 : 0);
+        const [rx, ry, rz] = rotYPoint(pt[0], pt[1], pt[2], yRad);
+        addPoint(rx + bx, ry + by, rz + bz, baseCol[0], baseCol[1], baseCol[2], t0);
+      }
+
+      for (const sgn of [-1, 1]) {
+        for (let i = 0; i < 40; i++) {
+          let vx = randNormal(), vy = randNormal(), vz = randNormal();
+          const len = Math.hypot(vx, vy, vz) || 1;
+          const px = sgn * 0.07 + (vx / len) * 0.055;
+          const py = sy / 2 + 0.03 + (vy / len) * 0.055;
+          const pz = (vz / len) * 0.055;
+          const [rx, ry, rz] = rotYPoint(px, py, pz, yRad);
+          addPoint(rx + bx, ry + by, rz + bz, rib[0], rib[1], rib[2], 6.6 + delay);
+        }
+      }
+    }
+  }
+
+  buildScene();
+  const TOTAL_PTS = posX.length;
+  const P_X = new Float32Array(posX);
+  const P_Y = new Float32Array(posY);
+  const P_Z = new Float32Array(posZ);
+  const C_R = new Uint8Array(colR);
+  const C_G = new Uint8Array(colG);
+  const C_B = new Uint8Array(colB);
+  const T_0 = new Float32Array(t0Arr);
+
+  // Крупные глифы 7x10 пикселей для чёткой читаемости на смартфонах
+  const GLYPH_ROWS_7x10 = {
+    "0": [
+      ".#####.",
+      "##...##",
+      "##..###",
+      "##.#.##",
+      "###..##",
+      "##...##",
+      "##...##",
+      "##...##",
+      ".#####.",
+      "......."
+    ],
+    "1": [
+      "...#...",
+      "..##...",
+      ".###...",
+      "...#...",
+      "...#...",
+      "...#...",
+      "...#...",
+      "...#...",
+      ".#####.",
+      "......."
+    ],
+    "#": [
+      ".#...#.",
+      ".#...#.",
+      "#######",
+      ".#...#.",
+      ".#...#.",
+      "#######",
+      ".#...#.",
+      ".#...#.",
+      ".#...#.",
+      "......."
+    ],
+    "$": [
+      "...#...",
+      ".#####.",
+      "##...#.",
+      "##.....",
+      ".#####.",
+      ".....##",
+      ".#...##",
+      ".#####.",
+      "...#...",
+      "......."
+    ],
+    "%": [
+      "##...#.",
+      "##..##.",
+      "....#..",
+      "...#...",
+      "..#....",
+      ".#..##.",
+      "#...##.",
+      ".......",
+      ".......",
+      "......."
+    ],
+    "&": [
+      ".###...",
+      "##..#..",
+      "##..#..",
+      ".###...",
+      ".####.#",
+      "##..##.",
+      "##...#.",
+      ".####.#",
+      ".......",
+      "......."
+    ],
+    "*": [
+      ".......",
+      "#..#..#",
+      ".#####.",
+      "..###..",
+      "#######",
+      "..###..",
+      ".#####.",
+      "#..#..#",
+      ".......",
+      "......."
+    ],
+    "+": [
+      ".......",
+      "...#...",
+      "...#...",
+      "...#...",
+      "#######",
+      "...#...",
+      "...#...",
+      "...#...",
+      ".......",
+      "......."
+    ],
+    "=": [
+      ".......",
+      ".......",
+      ".......",
+      "#######",
+      ".......",
+      "#######",
+      ".......",
+      ".......",
+      ".......",
+      "......."
+    ],
+    "@": [
+      ".#####.",
+      "##...##",
+      "##.####",
+      "##.#.##",
+      "##.####",
+      "##.....",
+      "##...##",
+      ".#####.",
+      ".......",
+      "......."
+    ],
+  };
+
+  const CHARS = "01#$%&*+=@";
+  const GLYPHS = CHARS.split("").map(ch => {
+    const mask = new Uint8Array(CW * CH);
+    for (let r = 0; r < CH; r++) {
+      for (let c = 0; c < CW; c++) {
+        mask[r * CW + c] = GLYPH_ROWS_7x10[ch][r][c] === "#" ? 1 : 0;
+      }
+    }
+    return mask;
+  });
+
+  const NSNOW = 360;
+  const snowX = new Float32Array(NSNOW);
+  const snowY = new Float32Array(NSNOW);
+  const snowZ = new Float32Array(NSNOW);
+  const snowFall = new Float32Array(NSNOW);
+  const snowPhase = new Float32Array(NSNOW);
+  for (let i = 0; i < NSNOW; i++) {
+    snowX[i] = rand() * 6 - 3;
+    snowY[i] = BASE_Y + rand() * (2.4 - BASE_Y);
+    snowZ[i] = rand() * 6 - 3;
+    snowFall[i] = 0.25 + rand() * 0.45;
+    snowPhase[i] = rand() * 6.28;
+  }
+
+  const canvas = document.getElementById("treeCanvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const imgData = ctx.createImageData(W, H);
+  const buf32 = new Uint32Array(imgData.data.buffer);
+
+  const cellZ = new Float32Array(TOTAL_CELLS);
+  const cellGid = new Int8Array(TOTAL_CELLS);
+  const cellR = new Uint8Array(TOTAL_CELLS);
+  const cellG = new Uint8Array(TOTAL_CELLS);
+  const cellB = new Uint8Array(TOTAL_CELLS);
+
+  let t = 0.0, angle = 0.0, paused = false;
+  let lastTime = performance.now();
+  const cosTilt = Math.cos(TILT), sinTilt = Math.sin(TILT);
+
+  function renderFrame(now) {
+    const dt = paused ? 0.0 : Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    t += dt;
+    angle += dt * 0.5;
+
+    for (let i = 0; i < NSNOW; i++) {
+      snowY[i] -= snowFall[i] * dt;
+      snowX[i] += Math.sin(t * 1.3 + snowPhase[i]) * 0.15 * dt;
+      if (snowY[i] < BASE_Y) {
+        snowY[i] = 2.4;
+        snowX[i] = rand() * 6 - 3;
+      }
+    }
+
+    buf32.fill(0xFF000000);
+    cellZ.fill(-1e9);
+    cellGid.fill(-1);
+
+    const cosA = Math.cos(angle), sinA = Math.sin(angle);
+
+    for (let i = 0; i < TOTAL_PTS; i++) {
+      if (T_0[i] > t) continue;
+      const px = P_X[i], py = P_Y[i], pz = P_Z[i];
+      const rx = px * cosA + pz * sinA;
+      const rz = -px * sinA + pz * cosA;
+
+      const ty = py * cosTilt - rz * sinTilt;
+      const tz = py * sinTilt + rz * cosTilt;
+
+      const k = FOCAL / (CAM_DIST - tz);
+      const sx = W * 0.5 + rx * k;
+      const sy = H * 0.5 - ty * k;
+
+      const cx = (sx / CW) | 0;
+      const cy = (sy / CH) | 0;
+      if (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) {
+        const cell = cy * COLS + cx;
+        if (tz >= cellZ[cell]) {
+          cellZ[cell] = tz;
+          let shade = 0.72 + 0.28 * (tz + 2.2) / 4.4;
+          if (shade < 0.72) shade = 0.72;
+          else if (shade > 1.0) shade = 1.0;
+
+          cellGid[cell] = i % 10;
+          cellR[cell] = (C_R[i] * shade) | 0;
+          cellG[cell] = (C_G[i] * shade) | 0;
+          cellB[cell] = (C_B[i] * shade) | 0;
+        }
+      }
+    }
+
+    for (let cy = 0; cy < ROWS; cy++) {
+      const pyBase = cy * CH;
+      for (let cx = 0; cx < COLS; cx++) {
+        const cell = cy * COLS + cx;
+        const gid = cellGid[cell];
+        if (gid === -1) continue;
+
+        const mask = GLYPHS[gid];
+        const rFull = cellR[cell], gFull = cellG[cell], bFull = cellB[cell];
+        const rDark = (rFull * 85) >> 8, gDark = (gFull * 85) >> 8, bDark = (bFull * 85) >> 8;
+
+        const colFull = 0xFF000000 | (bFull << 16) | (gFull << 8) | rFull;
+        const colDark = 0xFF000000 | (bDark << 16) | (gDark << 8) | rDark;
+
+        const pxBase = cx * CW;
+        for (let dy = 0; dy < CH; dy++) {
+          const rowOffset = (pyBase + dy) * W + pxBase;
+          const mOffset = dy * CW;
+          for (let dx = 0; dx < CW; dx++) {
+            buf32[rowOffset + dx] = mask[mOffset + dx] ? colFull : colDark;
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < NSNOW; i++) {
+      const px = snowX[i], py = snowY[i], pz = snowZ[i];
+      const rx = px * cosA + pz * sinA;
+      const rz = -px * sinA + pz * cosA;
+      const ty = py * cosTilt - rz * sinTilt;
+      const tz = py * sinTilt + rz * cosTilt;
+      const k = FOCAL / (CAM_DIST - tz);
+      const sx = (W * 0.5 + rx * k) | 0;
+      const sy = (H * 0.5 - ty * k) | 0;
+
+      let v = 0.6 + 0.4 * (tz + 2.2) / 4.4;
+      if (v < 0.6) v = 0.6;
+      else if (v > 1.0) v = 1.0;
+      const c = (255 * v) | 0;
+      const snowCol = 0xFF000000 | (c << 16) | (c << 8) | c;
+
+      for (let dy = 0; dy <= 1; dy++) {
+        for (let dx = 0; dx <= 1; dx++) {
+          const x = sx + dx, y = sy + dy;
+          if (x >= 0 && x < W && y >= 0 && y < H) {
+            buf32[y * W + x] = snowCol;
+          }
+        }
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    requestAnimationFrame(renderFrame);
+  }
+
+  const btnPause = document.getElementById("btnPause");
+  const btnReplay = document.getElementById("btnReplay");
+
+  function togglePause() {
+    paused = !paused;
+    btnPause.textContent = paused ? "▶ Продолжить" : "⏸ Пауза";
+  }
+  function replay() {
+    t = 0.0;
+    paused = false;
+    btnPause.textContent = "⏸ Пауза";
+  }
+
+  btnPause.addEventListener("click", togglePause);
+  btnReplay.addEventListener("click", replay);
+  canvas.addEventListener("click", togglePause);
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") togglePause();
+    else if (e.key.toLowerCase() === "r") replay();
+  });
+
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
