@@ -91,9 +91,9 @@
   const TREE_H = 2.45, TREE_R = 1.10, BASE_Y = -1.18, TIERS = 5;
   const CAM_DIST = 9.2, FOCAL = 2250.0 * 805 / 900, TILT = 0.23;
 
-  const GOLD =;
-  const RED =;
-  const CYAN =;
+  const GOLD = [255, 215, 65];
+  const RED = [255, 45, 65];
+  const CYAN = [50, 235, 255];
   const BAUBLES = [RED, GOLD, CYAN, [255, 115, 210], [255, 165, 45], [185, 110, 255]];
 
   // Подарки отодвинуты дальше от ствола (1.34..1.52), чтобы не врезаться в нижние лапы ёлки
@@ -171,9 +171,9 @@
     }
 
     // 3. Плотная хвоя ёлки (32 000 точек)
-    const nTree = 32000;
-    for (let i = 0; i < nTree; i++) {
-      const h = Math.pow(rand(), 0.85);
+   const nTree = 55000;
+for (let i = 0; i < nTree; i++) {
+  const h = Math.pow(rand(), 0.65);
       const a = rand() * 2 * Math.PI;
       const r = treeRadius(h) * (1 - Math.pow(rand(), 3) * 0.82);
       const k = rand();
@@ -196,7 +196,7 @@
     for (let i = 0; i < nGarland; i++) {
       const h = hGarland[i];
       const ang = h * 5.5 * 2 * Math.PI;
-      const r = treeRadius(h) * 1.11 + (rand() - 0.5) * 0.015;
+      const r = treeRadius(h) * 1.15 + (rand() - 0.5) * 0.015;
       const isGold = (Math.floor(h * 45) % 2 === 0);
       const baseCol = isGold ? GOLD : RED;
       const mul = 0.9 + rand() * 0.2;
@@ -214,14 +214,15 @@
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < numBaubles; i++) {
       const frac = i / (numBaubles - 1);
-      const h = 0.10 + frac * 0.74;
-      const a = i * goldenAngle;
-      const r = treeRadius(h) * 1.03;
-      addSphere(
-        r * Math.cos(a),
-        BASE_Y + h * TREE_H - 0.02,
-        r * Math.sin(a),
-        0.095,
+const h = 0.10 + frac * 0.58;
+const a = i * goldenAngle;
+const r = treeRadius(h) * 1.04;
+addSphere(
+  r * Math.cos(a),
+  BASE_Y + h * TREE_H - 0.02,
+  r * Math.sin(a),
+  0.082,
+
         280,
         BAUBLES[i % BAUBLES.length],
         4.6 + i * 0.10
@@ -260,7 +261,7 @@
           rPick -= areas[f];
         }
         const pt = [(rand() - 0.5) * sx, (rand() - 0.5) * sy, (rand() - 0.5) * sz];
-        const nrm =;
+        const nrm = [0, 0, 0];
         const axis = Math.floor(face / 2);
         const sign = (face % 2 === 1) ? 1 : -1;
         pt[axis] = sign * size[axis] / 2;
