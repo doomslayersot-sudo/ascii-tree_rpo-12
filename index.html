@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#000000">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>С Новым Годом РПО-12! — 3D ASCII Ёлка</title>
   <style>
     * {
@@ -13,7 +12,7 @@
       padding: 0;
     }
     body {
-      background-color: #000000;
+      background-color: #000;
       color: #fff;
       font-family: 'Courier New', Courier, monospace;
       display: flex;
@@ -31,34 +30,34 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      padding: 4px;
+      padding: 6px;
     }
     canvas {
       width: min(98vw, 80dvh);
       height: min(98vw, 80dvh);
-      background: #000000;
+      background: #000;
       image-rendering: pixelated;
       border-radius: 6px;
     }
     .greeting {
       margin-top: 10px;
       text-align: center;
-      font-size: clamp(18px, 5vw, 28px);
+      font-size: clamp(16px, 4.5vw, 24px);
       font-weight: bold;
-      letter-spacing: 3px;
-      color: #ffd700;
-      text-shadow: 0 0 14px rgba(255, 215, 0, 0.7);
+      letter-spacing: 2px;
+      color: #ffdd55;
+      text-shadow: 0 0 12px rgba(255, 205, 70, 0.65);
       padding: 0 10px;
     }
     .controls {
       margin-top: 10px;
       display: flex;
-      gap: 12px;
+      gap: 10px;
     }
     button {
-      background: rgba(255, 215, 0, 0.12);
-      border: 1px solid rgba(255, 215, 0, 0.4);
-      color: #ffe875;
+      background: rgba(255, 215, 80, 0.12);
+      border: 1px solid rgba(255, 215, 80, 0.35);
+      color: #ffe680;
       font-family: inherit;
       font-size: clamp(12px, 3.2vw, 15px);
       padding: 7px 16px;
@@ -66,7 +65,7 @@
       cursor: pointer;
     }
     button:active {
-      background: rgba(255, 215, 0, 0.3);
+      background: rgba(255, 215, 80, 0.3);
       color: #fff;
     }
   </style>
@@ -89,21 +88,22 @@
   const ROWS = Math.floor(H / CH); // 80
   const TOTAL_CELLS = ROWS * COLS;
 
-  const TREE_H = 2.5, TREE_R = 1.18, BASE_Y = -1.2, TIERS = 5;
-  const CAM_DIST = 8.4, FOCAL = 2250.0 * 805 / 900, TILT = 0.22;
+  const TREE_H = 2.45, TREE_R = 1.10, BASE_Y = -1.18, TIERS = 5;
+  const CAM_DIST = 9.2, FOCAL = 2250.0 * 805 / 900, TILT = 0.23;
 
-  const GOLD = [255, 215, 60];
-  const RED = [255, 45, 65];
-  const CYAN = [0, 245, 255];
-  const BAUBLES = [RED, GOLD, CYAN, [255, 110, 210], [255, 165, 30], [185, 85, 255]];
+  const GOLD =;
+  const RED =;
+  const CYAN =;
+  const BAUBLES = [RED, GOLD, CYAN, [255, 115, 210], [255, 165, 45], [185, 110, 255]];
 
+  // Подарки отодвинуты дальше от ствола (1.34..1.52), чтобы не врезаться в нижние лапы ёлки
   const GIFTS = [
-    [200, 1.20, [0.55, 0.42, 0.50], 25, [160, 90, 240], GOLD, 0.00],
-    [250, 1.05, [0.42, 0.55, 0.42], -15, [40, 200, 110], RED, 0.25],
-    [320, 1.30, [0.60, 0.40, 0.50], 40, RED, GOLD, 0.50],
-    [10, 1.20, [0.45, 0.35, 0.45], 10, [50, 130, 255], CYAN, 0.75],
-    [80, 1.25, [0.50, 0.45, 0.50], -30, [255, 130, 35], GOLD, 1.00],
-    [140, 1.10, [0.38, 0.30, 0.38], 20, RED, GOLD, 1.25],
+    [200, 1.42, [0.52, 0.40, 0.48], 25, [165, 105, 240], GOLD, 0.00],
+    [255, 1.34, [0.40, 0.50, 0.40], -15, [55, 200, 115], RED, 0.25],
+    [315, 1.48, [0.56, 0.38, 0.46], 38, RED, GOLD, 0.50],
+    [15, 1.40, [0.44, 0.34, 0.44], 12, [65, 135, 255], GOLD, 0.75],
+    [80, 1.46, [0.48, 0.42, 0.48], -28, [255, 135, 45], CYAN, 1.00],
+    [140, 1.36, [0.38, 0.30, 0.38], 20, [245, 70, 150], GOLD, 1.25],
   ];
 
   let seed = 7;
@@ -155,76 +155,95 @@
   }
 
   function buildScene() {
-    const nGround = 22000;
+    // 1. Расширенный снежный диск под подарки
+    const nGround = 26000;
     for (let i = 0; i < nGround; i++) {
-      const r = 1.8 * Math.sqrt(rand());
+      const r = 2.05 * Math.sqrt(rand());
       const a = rand() * 2 * Math.PI;
       const shade = 200 + rand() * 55;
-      addPoint(r * Math.cos(a), BASE_Y - 0.02, r * Math.sin(a), shade * 0.85, shade * 0.95, shade, r * 0.35);
+      addPoint(r * Math.cos(a), BASE_Y - 0.02, r * Math.sin(a), shade * 0.86, shade * 0.94, shade, r * 0.32);
     }
 
-    for (let i = 0; i < 120; i++) {
+    // 2. Ствол
+    for (let i = 0; i < 160; i++) {
       const a = rand() * 2 * Math.PI;
-      addPoint(0.13 * Math.cos(a), BASE_Y + rand() * 0.3, 0.13 * Math.sin(a), 130, 80, 45, 0.2);
+      addPoint(0.13 * Math.cos(a), BASE_Y + rand() * 0.32, 0.13 * Math.sin(a), 130, 82, 48, 0.2);
     }
 
-    const nTree = 30000;
+    // 3. Плотная хвоя ёлки (32 000 точек)
+    const nTree = 32000;
     for (let i = 0; i < nTree; i++) {
       const h = Math.pow(rand(), 0.85);
       const a = rand() * 2 * Math.PI;
-      const r = treeRadius(h) * (1 - Math.pow(rand(), 3) * 0.85);
+      const r = treeRadius(h) * (1 - Math.pow(rand(), 3) * 0.82);
       const k = rand();
       addPoint(
         r * Math.cos(a),
         BASE_Y + h * TREE_H,
         r * Math.sin(a),
-        10 + 35 * k,
-        135 + 120 * k,
+        18 + 42 * k,
+        130 + 125 * k,
         35 + 55 * k,
         0.4 + h * 2.8 + rand() * 0.25
       );
     }
 
-    const nGarland = 3400;
+    // 4. Сплошная двухцветная гирлянда (вынесена на 1.11, чтобы не тонула в хвое)
+    const nGarland = 6500;
     const hGarland = new Float32Array(nGarland);
-    for (let i = 0; i < nGarland; i++) hGarland[i] = 0.07 + rand() * 0.83;
+    for (let i = 0; i < nGarland; i++) hGarland[i] = 0.06 + rand() * 0.86;
     hGarland.sort();
     for (let i = 0; i < nGarland; i++) {
       const h = hGarland[i];
       const ang = h * 5.5 * 2 * Math.PI;
-      const r = treeRadius(h) * 1.04;
-      const isGold = (i % 2 === 0);
-      const baseC = isGold ? GOLD : RED;
+      const r = treeRadius(h) * 1.11 + (rand() - 0.5) * 0.015;
+      const isGold = (Math.floor(h * 45) % 2 === 0);
+      const baseCol = isGold ? GOLD : RED;
+      const mul = 0.9 + rand() * 0.2;
       addPoint(
         r * Math.cos(ang),
-        BASE_Y + h * TREE_H + (rand() * 0.04 - 0.02),
+        BASE_Y + h * TREE_H + (rand() * 0.03 - 0.015),
         r * Math.sin(ang),
-        baseC[0], baseC[1], baseC[2],
-        3.4 + (h - 0.07) * 2.2
+        baseCol[0] * mul, baseCol[1] * mul, baseCol[2] * mul,
+        3.4 + (h - 0.06) * 2.2
       );
     }
 
-    for (let i = 0; i < 22; i++) {
-      const h = 0.08 + rand() * 0.77;
-      const a = rand() * 2 * Math.PI;
-      const r = treeRadius(h) * 0.97;
-      addSphere(r * Math.cos(a), BASE_Y + h * TREE_H - 0.03, r * Math.sin(a), 0.105, 220, BAUBLES[i % BAUBLES.length], 4.6 + i * 0.11);
+    // 5. Елочные шары по золотой спирали Фибоначчи (никаких слипаний сверху и провалов внутрь)
+    const numBaubles = 22;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < numBaubles; i++) {
+      const frac = i / (numBaubles - 1);
+      const h = 0.10 + frac * 0.74;
+      const a = i * goldenAngle;
+      const r = treeRadius(h) * 1.03;
+      addSphere(
+        r * Math.cos(a),
+        BASE_Y + h * TREE_H - 0.02,
+        r * Math.sin(a),
+        0.095,
+        280,
+        BAUBLES[i % BAUBLES.length],
+        4.6 + i * 0.10
+      );
     }
 
+    // 6. Звезда на макушке
     const cyStar = BASE_Y + TREE_H + 0.14;
     let starCount = 0;
-    while (starCount < 800) {
+    while (starCount < 900) {
       const x = rand() * 2 - 1, y = rand() * 2 - 1;
       const ang = Math.atan2(y, x), rad = Math.hypot(x, y);
       let mod = (ang - Math.PI / 2 + Math.PI / 5) % (2 * Math.PI / 5);
       if (mod < 0) mod += 2 * Math.PI / 5;
       const d = Math.abs(mod - Math.PI / 5);
-      if (rad <= 1.0 + (0.42 - 1.0) * d / (Math.PI / 5)) {
-        addPoint(x * 0.21, cyStar + y * 0.21, rand() * 0.08 - 0.04, 255, 230, 80, 4.2);
+      if (rad <= 1.0 + (0.42 - 1.0) * d / (mathPi5 = Math.PI / 5)) {
+        addPoint(x * 0.20, cyStar + y * 0.20, rand() * 0.08 - 0.04, 255, 230, 90, 4.2);
         starCount++;
       }
     }
 
+    // 7. Подарки с бантами вокруг ёлки
     for (const [deg, dist, size, yaw, color, rib, delay] of GIFTS) {
       const a = deg * Math.PI / 180;
       const yRad = yaw * Math.PI / 180;
@@ -232,16 +251,16 @@
       const bx = dist * Math.cos(a), by = BASE_Y + sy / 2, bz = dist * Math.sin(a);
       const areas = [sy * sz, sy * sz, sx * sz, sx * sz, sx * sy, sx * sy];
       const totalArea = areas.reduce((acc, v) => acc + v, 0);
-      const w = 0.06 * (sx + sz) / 1.0;
+      const w = 0.065 * (sx + sz) / 1.0;
 
-      for (let i = 0; i < 2400; i++) {
+      for (let i = 0; i < 2800; i++) {
         let rPick = rand() * totalArea, face = 0;
         for (let f = 0; f < 6; f++) {
           if (rPick < areas[f]) { face = f; break; }
           rPick -= areas[f];
         }
         const pt = [(rand() - 0.5) * sx, (rand() - 0.5) * sy, (rand() - 0.5) * sz];
-        const nrm = [0, 0, 0];
+        const nrm =;
         const axis = Math.floor(face / 2);
         const sign = (face % 2 === 1) ? 1 : -1;
         pt[axis] = sign * size[axis] / 2;
@@ -249,13 +268,14 @@
 
         const isRib = ((Math.abs(pt[0]) < w) && (nrm[0] === 0)) || ((Math.abs(pt[2]) < w) && (nrm[2] === 0));
         const baseCol = isRib ? rib : color;
+        const mul = 0.9 + rand() * 0.2;
         const t0 = 5.4 + delay + (pt[1] / sy + 0.5) * 0.4 + (isRib ? 0.35 : 0);
         const [rx, ry, rz] = rotYPoint(pt[0], pt[1], pt[2], yRad);
-        addPoint(rx + bx, ry + by, rz + bz, baseCol[0], baseCol[1], baseCol[2], t0);
+        addPoint(rx + bx, ry + by, rz + bz, baseCol[0] * mul, baseCol[1] * mul, baseCol[2] * mul, t0);
       }
 
       for (const sgn of [-1, 1]) {
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 45; i++) {
           let vx = randNormal(), vy = randNormal(), vz = randNormal();
           const len = Math.hypot(vx, vy, vz) || 1;
           const px = sgn * 0.07 + (vx / len) * 0.055;
@@ -278,142 +298,31 @@
   const C_B = new Uint8Array(colB);
   const T_0 = new Float32Array(t0Arr);
 
-  // Крупные глифы 7x10 пикселей для чёткой читаемости на смартфонах
-  const GLYPH_ROWS_7x10 = {
-    "0": [
-      ".#####.",
-      "##...##",
-      "##..###",
-      "##.#.##",
-      "###..##",
-      "##...##",
-      "##...##",
-      "##...##",
-      ".#####.",
-      "......."
-    ],
-    "1": [
-      "...#...",
-      "..##...",
-      ".###...",
-      "...#...",
-      "...#...",
-      "...#...",
-      "...#...",
-      "...#...",
-      ".#####.",
-      "......."
-    ],
-    "#": [
-      ".#...#.",
-      ".#...#.",
-      "#######",
-      ".#...#.",
-      ".#...#.",
-      "#######",
-      ".#...#.",
-      ".#...#.",
-      ".#...#.",
-      "......."
-    ],
-    "$": [
-      "...#...",
-      ".#####.",
-      "##...#.",
-      "##.....",
-      ".#####.",
-      ".....##",
-      ".#...##",
-      ".#####.",
-      "...#...",
-      "......."
-    ],
-    "%": [
-      "##...#.",
-      "##..##.",
-      "....#..",
-      "...#...",
-      "..#....",
-      ".#..##.",
-      "#...##.",
-      ".......",
-      ".......",
-      "......."
-    ],
-    "&": [
-      ".###...",
-      "##..#..",
-      "##..#..",
-      ".###...",
-      ".####.#",
-      "##..##.",
-      "##...#.",
-      ".####.#",
-      ".......",
-      "......."
-    ],
-    "*": [
-      ".......",
-      "#..#..#",
-      ".#####.",
-      "..###..",
-      "#######",
-      "..###..",
-      ".#####.",
-      "#..#..#",
-      ".......",
-      "......."
-    ],
-    "+": [
-      ".......",
-      "...#...",
-      "...#...",
-      "...#...",
-      "#######",
-      "...#...",
-      "...#...",
-      "...#...",
-      ".......",
-      "......."
-    ],
-    "=": [
-      ".......",
-      ".......",
-      ".......",
-      "#######",
-      ".......",
-      "#######",
-      ".......",
-      ".......",
-      ".......",
-      "......."
-    ],
-    "@": [
-      ".#####.",
-      "##...##",
-      "##.####",
-      "##.#.##",
-      "##.####",
-      "##.....",
-      "##...##",
-      ".#####.",
-      ".......",
-      "......."
-    ],
+  // Крупные битовые глифы 7x10 пикселей
+  const GLYPH_ROWS = {
+    "0": [".#####.", "##...##", "##..###", "##.#.##", "###..##", "##...##", "##...##", "##...##", ".#####.", "......."],
+    "1": ["...##..", "..###..", ".####..", "...##..", "...##..", "...##..", "...##..", "...##..", ".######", "......."],
+    "#": [".##.##.", ".##.##.", "#######", ".##.##.", ".##.##.", "#######", ".##.##.", ".##.##.", ".##.##.", "......."],
+    "$": ["...#...", ".#####.", "##.#.##", "##.#...", ".#####.", "...#.##", "##.#.##", ".#####.", "...#...", "......."],
+    "%": ["##...##", "##..##.", "...##..", "..##...", ".##....", "##..##.", "##...##", ".......", ".......", "......."],
+    "&": [".####..", "##..##.", "##..##.", ".####..", "##.###.", "##..##.", "##..##.", ".#####.", "......#", "......."],
+    "*": [".......", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", ".......", ".......", ".......", "......."],
+    "+": [".......", "...#...", "...#...", ".#####.", "...#...", "...#...", ".......", ".......", ".......", "......."],
+    "=": [".......", ".......", ".#####.", ".......", ".#####.", ".......", ".......", ".......", ".......", "......."],
+    "@": [".#####.", "##...##", "##.####", "##.#.##", "##.####", "##.....", "##...##", ".#####.", ".......", "......."],
   };
-
   const CHARS = "01#$%&*+=@";
   const GLYPHS = CHARS.split("").map(ch => {
     const mask = new Uint8Array(CW * CH);
     for (let r = 0; r < CH; r++) {
       for (let c = 0; c < CW; c++) {
-        mask[r * CW + c] = GLYPH_ROWS_7x10[ch][r][c] === "#" ? 1 : 0;
+        mask[r * CW + c] = GLYPH_ROWS[ch][r][c] === "#" ? 1 : 0;
       }
     }
     return mask;
   });
 
-  const NSNOW = 360;
+  const NSNOW = 380;
   const snowX = new Float32Array(NSNOW);
   const snowY = new Float32Array(NSNOW);
   const snowZ = new Float32Array(NSNOW);
@@ -575,3 +484,5 @@
 </script>
 </body>
 </html>
+
+
